@@ -147,11 +147,29 @@ pub fn get_prompt(context: &Context) -> String {
         // continuation prompts normally do not include newlines, but they can
         writeln!(buf).unwrap();
     }
+
+    // Begin denoting the end of a command output (if there was an exit code)
+    buf.push_str("\x1b]133;D;");
+    if context.properties.status_code.is_some() {
+        let exit_code: &str = context.properties.status_code.as_deref().unwrap();
+        buf.push_str(exit_code);
+    }
+    else {
+        buf.push_str("0")
+    }
+    buf.push_str("\x07");
+
+    // Begin denoting the start of a prompt.
+    buf.push_str("\x1b]133;A\x07");
+
     // AnsiStrings strips redundant ANSI color sequences, so apply it before modifying the ANSI
     // color sequences for this specific shell
     let shell_wrapped_output =
         wrap_colorseq_for_shell(AnsiStrings(&module_strings).to_string(), context.shell);
     write!(buf, "{shell_wrapped_output}").unwrap();
+
+    // Begin denoting the end of a prompt
+    buf.push_str("\x1b]133;B\x07");
 
     if context.target == Target::Right {
         // right prompts generally do not allow newlines
